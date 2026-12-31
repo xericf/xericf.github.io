@@ -178,7 +178,7 @@ export class Pickups {
   event(e, live) {
     const streak = live.game.streak;
     if (e.type === 'pick') {
-      const at = this.fromCraft(e.orb, live.game.craft);
+      const at = this.fromCraft(e.orb, live.game.craft, live.climb);
       this.pick(e, at, live);
       this.chimes.pick(e.index, streak, clamp(at[0] / pickRadius(live.game.craft.r), -1, 1) * 0.7);
       if (live.touch) navigator.vibrate?.(8);
@@ -194,17 +194,17 @@ export class Pickups {
   }
 
   /** Where a light is, in the craft's frame. */
-  fromCraft(o, c) {
+  fromCraft(o, c, climb) {
     const right = dot(o.n, cross(c.h, c.n)) * c.r, ahead = dot(o.n, c.h) * c.r;
     const above = (o.r - c.r) / Math.sqrt(1 - 1 / Math.max(1.05, c.r)); // rulers are stretched down here
-    const climb = clamp(c.vr / 3.2, -0.75, 0.6), k = 1 / Math.hypot(1, climb); // the craft's nose follows its path
+    const k = 1 / Math.hypot(1, climb); // climb: the slope the craft is drawn at
     return [right, (above - climb * ahead) * k, (ahead + climb * above) * k];
   }
 
   pick(e, at, live) {
     const { r } = live.game.craft;
     const calm = live.still ? 0.45 : 1;
-    const s = 0.85 + 0.12 * (r - 1); // the craft is drawn bigger further out, so this is too
+    const s = 0.85 + 0.2 * (r - 1); // the craft is drawn bigger further out, so this is too
     const speed = angularSpeed(r) * r * calm;
     const far = (e.index - 1) / 8; // how far along the trail
     const rich = riches(e.orb.r);
@@ -230,7 +230,7 @@ export class Pickups {
   perfect(e, live) {
     const { r } = live.game.craft;
     const calm = live.still ? 0.4 : 1;
-    const s = 0.85 + 0.12 * (r - 1), speed = angularSpeed(r) * r * calm;
+    const s = 0.85 + 0.2 * (r - 1), speed = angularSpeed(r) * r * calm;
     const both = [ICE, GOLD];
     // two strands of light wind round the craft and slide off behind it
     const turns = live.still ? 14 : 38;
@@ -255,7 +255,7 @@ export class Pickups {
   skim(e, live) {
     const { r } = live.game.craft;
     const calm = live.still ? 0.4 : 1;
-    const s = 0.85 + 0.12 * (r - 1), speed = angularSpeed(r) * r * calm;
+    const s = 0.85 + 0.2 * (r - 1), speed = angularSpeed(r) * r * calm;
     for (let i = 0; i < (live.still ? 14 : 34); i++) {
       // embers shaken off the belly, trailing down towards the hole it got away from
       const a = -Math.PI / 2 + rnd(-1.5, 1.5), push = rnd(0.4, 1.7) * s * calm;
@@ -268,7 +268,7 @@ export class Pickups {
   }
 
   miss(e, live) {
-    const at = this.fromCraft(e.orb, live.game.craft);
+    const at = this.fromCraft(e.orb, live.game.craft, live.climb);
     // it is really further back, but there it would be right in front of the camera, so it goes beside the craft
     at[0] = clamp(at[0], -0.5, 0.5);
     at[1] = clamp(at[1], -0.15, 0);
@@ -390,6 +390,8 @@ export class Pickups {
     document.body.append(box);
     this.popup = 0;
     this.lastBig = -9;
+    this.lastPick = -9; // and the last light, whose points are still being added up
+    this.sum = 0;
   }
 
   /** x, y: from -1 to 1 across the view. dx, dy: pixels from there. anchor: how much of its own width to move left. */

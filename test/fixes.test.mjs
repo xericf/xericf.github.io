@@ -1,4 +1,4 @@
-// Checks for things that once went wrong. usage: node fixes.test.mjs <part> [root]; parts: fingers, graphics, sound, keys, broken, or a size like 844x390
+// Checks for things that once went wrong. usage: node fixes.test.mjs <part> [root]; parts: points, fingers, graphics, sound, keys, broken, or a size like 844x390
 import { open, sleep } from './chrome.mjs';
 const [, , part, root = 'site'] = process.argv;
 let bad = 0; const check = (name, ok, extra = '') => { if (!ok) bad++; console.log(part.padEnd(9), ok ? 'ok  ' : 'FAIL', name, extra); };
@@ -21,6 +21,11 @@ try {
     await run('app.game.craft.r=5;app.game.craft.vr=0');
     s = await events([['pointerdown', 3, 100], ['pointerup', 1, 290]]); check('changing fingers keeps the dive', s[0]);
     s = await events([['pointerup', 3, 100]]); await run('app.run(.5)'); check('lifting the last one climbs', await run('app.game.craft.vr>0'));
+  }
+  if (part === 'points') {
+    // the pilot collects the first lights before anything is drawn, then goes on
+    const seen = await run(`import('/pilot.test.js').then(async(m)=>{app.setPilot(m.pilot);app.run(5);app.begin();app.run(5.6);const seen=new Set();for(let i=0;i<150;i++){app.run(1/60);for(const e of document.querySelectorAll('#pops *'))if(e.textContent)seen.add(e.textContent)}return [...seen]})`);
+    check('the points add up and are always numbers', seen.length > 3 && seen.every((t) => !/NaN|undefined|Infinity/.test(t)), seen.join(' '));
   }
   if (part === 'graphics') {
     await run(play); await run(`window.old=1;window.x=app.renderer.gl.getExtension('WEBGL_lose_context');x.loseContext()`); await sleep(400); await run('x.restoreContext()');
