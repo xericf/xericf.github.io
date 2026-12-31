@@ -308,7 +308,7 @@ renderer.quality = pace.quality;
 let lastPose = titlePose();
 let before = 0;
 const parts = { craft: new Craft(renderer), pickups: new Pickups(renderer, sound), danger: new Danger(renderer, sound), tilt: new Tilt() };
-const live = { mode, since, clock, dt: 0, game, craft: null, dilation: 1, depth: 0, danger: 0, pulse: 0, dive: false, steer: 0, lean: 0, cam: null, craftPose: null, touch, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const live = { mode, since, clock, dt: 0, game, craft: null, dilation: 1, depth: 0, danger: 0, pulse: 0, dive: false, steer: 0, lean: 0, climb: 0, cam: null, craftPose: null, touch, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
 let outside = 0; // the disk's own clock: it really does whirl faster when you look out from deep down
 let frozen = false; // tests step time themselves
 let pilot = null; // tests can fly the craft
@@ -406,7 +406,7 @@ function craftFor(cam) {
   const pos = inCam(add(scale(cam.h, p.back), cam.n, -p.drop));
   pos[0] -= 0.3 * far; pos[1] -= 1.4 * far; pos[2] *= 1 - 0.65 * far;
   // point the nose along the path it is really flying
-  const climb = softMax(nose, Math.tan(0.3 - Math.atan2(p.drop, p.back)), 0.08); // deep down, where the view is flat, it never turns edge on
+  const climb = (live.climb = softMax(nose, Math.tan(0.3 - Math.atan2(p.drop, p.back)), 0.08)); // deep down, where the view is flat, it never turns edge on
   const h = turn(cam.h, cross(cam.h, cam.n), swing);
   const z = norm(add(h, cam.n, climb));
   const flat = cross(z, norm(add(cam.n, h, -climb)));
