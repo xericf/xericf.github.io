@@ -1,180 +1,118 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.17e50649.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eric Fu - Software Engineer Portfolio</title>
-
-  <meta name="description" content="Eric Fu: 18 year old computer science major studying at UBC. Full-stack developer, interested in machine learning, game development, and real-life coding applications."/>
-
-  <!-- Global site tag (gtag.js) - Google Analytics -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XF29MJVQSH"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-XF29MJVQSH');
-  </script>
-
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous">
-  
-  
-
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-  <script type="module" crossorigin src="/assets/index.a1919240.js"></script>
-  <link rel="stylesheet" href="/assets/index.370015c3.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eric Fu</title>
+<meta name="description" content="Throw my name into a black hole, then dive after it.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="canonical" href="https://www.ericfu.net/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.ericfu.net/">
+<meta property="og:title" content="Eric Fu">
+<meta property="og:description" content="Throw my name into a black hole, then dive after it.">
+<meta property="og:image" content="https://www.ericfu.net/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The name Eric Fu orbiting a glowing black hole">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root { color-scheme: dark; --ink: #f1ece4; --dim: #b3aba0; --hot: #ffb36b; --ice: #8fe3ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font: 500 16px/1.4 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; touch-action: manipulation; }
+  #result span, #hint { text-wrap: balance; }
+  .tabbed canvas:focus { outline: 2px solid var(--ice); outline-offset: -4px; }
+  h1, p { margin: 0; }
+  .seen-by-readers { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .layer { position: fixed; inset: 0; pointer-events: none; padding: max(20px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); opacity: 0; visibility: hidden; transition: opacity .45s, visibility 0s .45s; text-shadow: 0 0 12px #000, 0 1px 3px #000; }
+  .on { opacity: 1; visibility: visible; transition: opacity .45s; }
+  #hud:not(.on) { transition-duration: .15s, 0s; }
+  #title.on { transition-delay: .3s; }
+  #title { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; gap: 6px; }
+  #result { font-variant-numeric: tabular-nums; margin-bottom: 14px; }
+  #result b { display: block; font-size: clamp(44px, 9vw, 76px); line-height: 1; margin-bottom: 5px; font-weight: 650; letter-spacing: -.02em; }
+  #result span { display: block; color: var(--dim); }
+  #result .why { color: var(--ink); margin-bottom: 8px; }
+  #prompt { font-size: 18px; }
+  #hud { font-variant-numeric: tabular-nums; text-shadow: 0 0 2px #000, 0 0 5px #000, 0 0 12px #000; }
+  #score { font-size: clamp(30px, 5vw, 44px); line-height: 1; font-weight: 650; letter-spacing: -.02em; }
+  #streak { color: var(--ice); min-height: 1.4em; }
+  #home { position: absolute; left: 50%; top: max(24px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(300px, 38vw); text-align: center; white-space: nowrap; font-size: 14px; color: var(--ink); text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 9px #000, 0 0 16px #000; }
+  #bar { height: 5px; border-radius: 3px; background: #0009; box-shadow: 0 0 0 1.5px #0009, 0 0 14px #000a; overflow: hidden; margin-bottom: 6px; }
+  #fill { height: 100%; width: 100%; background: var(--ink); transform-origin: left; border-radius: 3px; }
+  #home.low #fill { background: #ff6a4d; }
+  #home.low { color: #ff9c86; }
+  #home.low #homenote { display: block; font-size: clamp(15px, 2.4vw, 22px); font-weight: 650; }
+  #home.beat { animation: beat .45s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes beat { 0% { scale: 1.25; } }
+  #clock { position: absolute; left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); text-align: center; color: var(--dim); }
+  #rate { color: var(--ink); font-size: 26px; font-weight: 650; display: block; line-height: 1.15; }
+  #hint { position: absolute; left: 20px; right: 20px; bottom: 124px; text-align: center; font-size: clamp(18px, 2.6vw, 22px); transition: opacity .3s; }
+  #hint { opacity: 1; }
+  .bump { animation: bump .5s cubic-bezier(.2, 1.6, .4, 1); transform-origin: left center; }
+  @keyframes bump { 0% { transform: scale(1.7); } 100% { transform: none; } }
+  #rate { transform-origin: 50% 100%; }
+  #title.on #prompt { animation: breathe 3.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .55; } }
+  #title.on #result > * { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+  #title.on #result > :nth-child(1) { animation-delay: .25s; }
+  #title.on #result > :nth-child(2) { animation-delay: .4s; }
+  #title.on #result > :nth-child(3) { animation-delay: 1.35s; }
+  #title.on #result > :nth-child(4) { animation-delay: 1.6s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } }
+  #result .record { color: var(--hot); }
+  #hud > * { transition: translate .7s cubic-bezier(.2, .9, .2, 1); }
+  #hud:not(.on) > #score, #hud:not(.on) > #streak { translate: -40px 0; }
+  #hud:not(.on) > #home { translate: 0 -30px; }
+  #hud:not(.on) > #clock { translate: 0 30px; }
+  /* a phone on its side: put the result beside the hole, not over the name */
+  @media (max-height: 480px) {
+    #result { position: absolute; left: max(28px, env(safe-area-inset-left)); top: max(20px, env(safe-area-inset-top)); text-align: left; max-width: 30vw; margin: 0; font-size: 15px; text-shadow: 0 0 2px #000, 0 0 5px #000, 0 0 10px #000, 0 0 18px #000; }
+    #result b { font-size: 40px; }
+    #result span { color: var(--ink); }
+    #clock { display: flex; justify-content: center; align-items: baseline; gap: 10px; bottom: max(8px, env(safe-area-inset-bottom)); }
+    #rate { font-size: 20px; transform-origin: 100% 85%; }
+    #hint { bottom: 44px; font-size: 16px; }
+    .letgo.letgo { bottom: 44px; font-size: 24px; }
+    .tilt-switch.tilt-switch { position: absolute; margin: 0; top: max(8px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 50px); }
+  }
+  @media (max-width: 430px) { #home { left: auto; right: 64px; transform: none; width: 34vw; font-size: 13px; } }
+  @media (prefers-reduced-motion: reduce) { .bump, #home.beat, #title.on #prompt, #title.on #result > * { animation: none; } #hud > * { transition: none; } }
+  #mute { position: fixed; z-index: 2; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; color: var(--ink); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 4px #000); cursor: pointer; border-radius: 10px; }
+  #mute:hover { color: var(--ink); }
+  #mute:focus-visible { outline: 2px solid var(--ice); }
+  #mute[aria-pressed="true"] .waves { display: none; }
+  #mute[aria-pressed="false"] .cross { display: none; }
+  #broken { display: none; position: fixed; inset: 0; place-content: center; text-align: center; padding: 24px; }
+</style>
+<noscript><style>#broken { display: grid !important; } #mute, .layer { display: none !important; }</style></noscript>
 </head>
-
 <body>
-
-  <canvas id="mc"> </canvas>
-
-  <!-- This will be the titlepage, for links, etc. -->
-  <div style="width: 100vw; width:100%; height:100vh; position:relative; color:white;">
-
-    <!-- Credit, Thank you @mdo -->
-    <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column full-width" >
-      <div class="px-3" style="color: white; padding-top: 100px;">
-        <h1 class="center-text">Eric Fu</h1>
-        <p class="lead center-text">
-          18 year old | Software Engineer | University of British Columbia</p>
-        <p class="lead center-text">
-          <a target="_blank" href="https://www.linkedin.com/in/eric-fu-40827420b/" class="btn btn-lg btn-secondary fw-bold border-white bg-white">
-            <img src="img/linkedin.svg" style="width:30px; height: 30px;" alt="linkedin logo"/>
-             Linkedin
-          </a>
-          <a target="_blank" href="https://github.com/xericf" class="btn btn-lg btn-secondary fw-bold border-white bg-white">
-            <img src="img/github.svg" style="width:30px; height: 30px;" alt="github logo" />
-            Github</a>
-          <a target="_blank" href="https://docs.google.com/document/d/1-FFCp01eIvXG9YIOt_Cx4gtwG7CurBj5pWR0dd9vKh8/edit?usp=sharing" class="btn btn-lg btn-secondary fw-bold border-white bg-white">
-            <img src="img/resume.svg" style="width:30px; height: 30px;" alt="resume logo"/>
-            Resume</a>
-        </p>
-      </div>
-
-      <footer class="mt-auto text-white-50 center-text">
-        <p><a style="cursor: pointer;" class="text-white" id="scroll-me">&#709; &#709;   Copyright (c) 2022 Eric Fu   &#709; &#709;</a></p>
-      </footer>
-    </div>
-  </div>
-
-  <main>
-
-    <section id="section1">
-      <h2>📜 About Me</h2>
-      <p>
-        I am a computer science major with a 4.0 GPA studying at the University of British Columbia. I have educated myself
-         on numerous programming languages and frameworks: Javascript (React.js, Node.js, Three.js,
-         React-native, JQuery, Mongoose, several Node.js libraries like Express.js, etc.), HTML (ejs), CSS (Bootstrap),
-          Java (JUnit, Swing), MongoDB, C#, Python (NumPy), Lua, and Racket. In each new language, framework, or library, I always learn by
-           constructing challenging projects, and as such I believe I would be able to learn any new package or language
-            very quickly. In my free time, I like to play video games, basketball, and solve leet code problems.
-      </p>
-
-
-    </section>
-
-    <section class="left">
-      <h2>‍🚀 Projects</h2>
-
-
-      <h4><a href="https://github.com/xericf/Phys2D" target="_blank">
-         2-Dimensional Physics Engine
-       </a></h4>
-      <ul>
-        <li>Built a 2-dimensional GUI physics engine in Java to simulate objects based on Newton's three laws of motion and conservation of momentum.</li>
-        <li>Utilized event listeners to record keyboard and mouse motion events to construct a heavily interactive application</li>
-        <li>Implemented OOP principles and the MVC pattern for a successful and interactive experience.</li>
-        <li>Incorporated data persistence with CRUD data-parsing algorithms on JSON files to store and load application states.</li>
-        <li>Constructed JUnit tests to ensure proper functionality of code while developing</li>
-        <li>Drew clear and precise UML diagrams to convey models of class interactions.  </li>
-      </ul>
-
-      <h4><a href="https://github.com/xericf/xericf.github.io" target="_blank">
-        Personal Portfolio Website
-       </a></h4>
-      <ul>
-        <li>
-          Developed a portfolio website that employed a 3D background rendered by a rotating camera system to view detailed models of the Earth and moon in space.
-        </li>
-        <li>Utilized Three.js to implement shaders, bump maps, specular maps, post-processing, ambient and dynamic lighting on 3D WebGL objects.</li>
-        <li>Constructed with Vue.js to display a page structured with Bootstrap and scroll event listeners from JQuery</li>
-        <li>Hosted the website using github-pages linked to a custom domain observed by google analytics.</li>
-        <li>Optimized the website’s search engine presence with relevant sitemaps, backlinks, meta-tags which yielded 200+ unique visitors from 8 different countries</li>
-      </ul>
-
-    </section>
-
-    <section>
-      <h2>👩🏽‍🚀 Projects Continued</h2>
-
-
-      <h4><a href="https://www.roblox.com/games/5479060116/NEW-SUPER-GALAXY-JUMP-Obby" target="_blank">
-         Super Galaxy Jump Obstacle Course - ROBLOX
-       </a></h4>
-      <ul>
-        <li>Developed a parkour game using the Roblox Studio platform with a group of people </li>
-        <li>Lead and managed the team; encouraged discussion and efficient communication of ideas.</li>
-        <li>Quickly learned how to program advanced game functionality in Lua by carefully studying documentation and applying knowledge from similar past projects. </li>
-        <li>Adapted and extended my project responsibilities by taking up the task of designing various world levels for the game in addition to my main responsibility of programming. </li>
-        <li>Dedicated numerous hours to complete the project which helped refine my ability to stay on task. </li>
-      </ul>
-
-      <h4> Number recognition system </h4>
-      <ul>
-        <li>Built a number-recognition system using a website-based canvas connected to Node.js server with Express.js and Synaptic.js.</li>
-        <li>Communication between client and server uses Socket.io</li>
-        <li>Trained the neural network with hundreds of my own writing samples</li>
-        <li>Ability to save the neural network model onto a locally-hosted MongoDB database using Mongoose.js</li>
-        <li>Created a similar project in Python using the Tensorflow library</li>
-      </ul>
-
-      <!-- TODO: After 2022, add scholarships, etc. -->
-      <!-- <h2>🏆 Accomplishments</h2>
-
-      <p>
-        Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
-      </p> -->
-
-    </section>
-    <section class="light left">
-      <h2>💻 Work History</h2>
-
-      <h3>Freelance Contracting -- Dec 2021 - Jan 2022 </h3>
-      <ul>
-        <li>Developed a combat system in Roblox Studio (Lua) for a client</li>
-        <li>Spent several hours learning and putting to use new skills such as animating 3D models</li>
-        <li>Implemented several key gameplay functions through client-side events and server-side event listeners</li>
-        <li>Completed the contract in a timely manner that met the client’s expectations</li>
-        <li>Communicated effectively with the client to understand specifications, goals, and their vision</li>
-      </ul>
-
-
-
-    </section>
-
-    <section style="grid-column: 3 / 5; font-size: 24px; cursor:pointer;" id="scroll-top">
-      <div class="linear-wipe" >
-        <h2 class="center-text"><b>Thanks for reading!</b></h2>
-        <h5><a>Back to the top</a></h5>
-      </div>
-    </section>
-
-
-
-
-  </main>
-
-
-
-  <!-- Events, etc. -->
-  
-
-  <!-- Three.js code  -->
-  
+<h1 class="seen-by-readers">Eric Fu</h1>
+<canvas id="view" tabindex="0" aria-label="A black hole with the name Eric Fu orbiting it. Press space to throw the name in. Then hold space to dive, let go to climb, and steer with the left and right arrow keys."></canvas>
+<div id="title" class="layer on">
+  <div id="result" hidden></div>
+  <p id="prompt"></p>
+</div>
+<p id="said" class="seen-by-readers" role="status"></p>
+<div id="hud" class="layer">
+  <div id="score">0</div>
+  <div id="streak"></div>
+  <div id="home"><div id="bar"><div id="fill"></div></div><span id="homenote">Time left at home</span></div>
+  <p id="hint"></p>
+  <div id="clock"><span id="rate"></span><span id="ratenote"></span></div>
+</div>
+<button id="mute" aria-label="Mute sound" aria-pressed="false">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z"/><path class="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>
+</button>
+<div id="broken"><p>Eric Fu</p><p>This page draws a black hole with JavaScript and WebGL 2, and it could not start in this browser.</p></div>
+<script>
+  // whatever stops the game from starting, say so instead of leaving a black page
+  addEventListener('load', function () { if (!window.started) { document.getElementById('broken').style.display = 'grid'; document.querySelectorAll('.layer, #mute').forEach(function (e) { e.style.display = 'none'; }); } });
+</script>
+<script type="module" src="main.js"></script>
 </body>
-
 </html>
