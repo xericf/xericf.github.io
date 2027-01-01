@@ -1,4 +1,4 @@
-// Checks for things that once went wrong. usage: node fixes.test.mjs <part> [root]; parts: points, fingers, graphics, sound, keys, broken, or a size like 844x390
+// Checks for things that once went wrong. usage: node fixes.test.mjs <part> [root]; parts: points, fall, fingers, graphics, sound, keys, broken, or a size like 844x390
 import { open, sleep } from './chrome.mjs';
 const [, , part, root = 'site'] = process.argv;
 let bad = 0; const check = (name, ok, extra = '') => { if (!ok) bad++; console.log(part.padEnd(9), ok ? 'ok  ' : 'FAIL', name, extra); };
@@ -26,6 +26,24 @@ try {
     // the pilot collects the first lights before anything is drawn, then goes on
     const seen = await run(`import('/pilot.test.js').then(async(m)=>{app.setPilot(m.pilot);app.run(5);app.begin();app.run(5.6);const seen=new Set();for(let i=0;i<150;i++){app.run(1/60);for(const e of document.querySelectorAll('#pops *'))if(e.textContent)seen.add(e.textContent)}return [...seen]})`);
     check('the points add up and are always numbers', seen.length > 3 && seen.every((t) => !/NaN|undefined|Infinity/.test(t)), seen.join(' '));
+  }
+  if (part === 'fall') {
+    // the picture itself: the sky is one round hole of the true size that shrinks to a point in the middle, and all else is black
+    const shots = await run(`(async()=>{const {shadowAngle}=await import('/physics.js'),{heightFor}=await import('/fall.js');const out=[];
+      for(const [fly,steer] of [[5.5,0],[7.5,.4]]){let q=fly*10|0;app.game.random=()=>(q=(q*16807)%2147483647)/2147483647;app.setPilot(null);app.renderer.quality=1;
+        for(let i=0;i<900&&app.name.flow!=='ring';i++)app.run(1/60);app.begin();app.run(fly);app.setPilot(()=>[true,steer]);while(app.mode==='play')app.run(1/60);
+        let at=0;for(const t of [1.2,1.6,2,2.2]){app.run(t-at);at=t;app.renderer.quality=1;app.show(app.fall.pose());const R=app.renderer,g=R.gl,{w,h}=R.main,d=new Float32Array(w*h*4);g.bindFramebuffer(g.FRAMEBUFFER,R.main.fb);g.readPixels(0,0,w,h,g.RGBA,g.FLOAT,d);
+          const per=Math.tan(app.live.cam.fov/2)*2/h,want=app.fall.circle;let stray=0,far=0,x=0,y=0,n=0;
+          for(let i=0;i<w*h;i++){const v=Math.max(d[i*4],d[i*4+1],d[i*4+2]);if(!(v<1e9))stray=1e9;if(v<.12)continue;const X=i%w-w/2+.5,Y=Math.floor(i/w)-h/2+.5,a=Math.atan(Math.hypot(X,Y)*per);if(a>want+4*per)stray++;else{far=Math.max(far,a);x+=X;y+=Y;n++}}
+          out.push({t,stray,want,far,per,n,off:Math.hypot(x/n,y/n),true_:Math.abs(Math.PI-shadowAngle(heightFor(want))-want)})}
+        app.run(2)}return out})()`);
+    for (const s of shots) check(`${s.t} s in: the circle has its true size, and nothing is lit outside it`, s.stray === 0 && Math.abs(s.far - s.want) < 4 * s.per && s.true_ < 1e-4, `${(s.want * 57.3).toFixed(2)} deg wanted, ${(s.far * 57.3).toFixed(2)} seen, ${s.stray} stray, centre off by ${s.off.toFixed(1)} px`);
+    // in real time, with a real mouse
+    await b.goto('?test'); await sleep(1500); await mouse('mousePressed', 640, 360); await mouse('mouseReleased', 640, 360); await until('app.mode==="play"', 9000);
+    const title = `getComputedStyle(document.getElementById('title')).opacity`;
+    await mouse('mousePressed', 640, 360); check('falls in', await until('app.fall.looking', 6000)); const t = Date.now(); await mouse('mouseReleased', 640, 360);
+    await sleep(700); await b.shot('fall-1.jpg'); await sleep(900); await b.shot('fall-2.jpg'); check('no words over the sky', +(await run(title)) < 0.05 && await run('app.fall.looking'), String(await run(title)));
+    check('the title comes back', await until('!app.fall.looking', 3000), `${((Date.now() - t) / 1000).toFixed(1)} s`); await sleep(2200); check('with the result', +(await run(title)) > 0.9 && (await run(`document.getElementById('result').textContent`)).includes('horizon')); await b.shot('fall-3.jpg');
   }
   if (part === 'graphics') {
     await run(play); await run(`window.old=1;window.x=app.renderer.gl.getExtension('WEBGL_lose_context');x.loseContext()`); await sleep(400); await run('x.restoreContext()');

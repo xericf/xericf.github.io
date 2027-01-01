@@ -54,13 +54,13 @@ export class Sound {
     if (this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.05);
   }
 
-  /** depth: 0 far away to 1 at the horizon; rate: how fast far-off clocks run. */
-  set(playing, rate, depth) {
+  /** depth: 0 far away to 1 at the horizon; rate: how fast far-off clocks run; light: what is left of the sky in a fall. */
+  set(playing, rate, depth, light = 1) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.pulsar.frequency.setTargetAtTime(VELA * rate, t, 0.05);
-    this.pulsarGain.gain.setTargetAtTime(playing ? 0.04 + 0.2 * depth : 0, t, 0.2);
-    this.droneGain.gain.setTargetAtTime(playing ? 0.05 + 0.10 * depth : 0.025, t, 0.3);
+    this.pulsar.frequency.setTargetAtTime(VELA * Math.min(rate, 150), t, 0.05); // in a fall the ticks run together into a rising tone
+    this.pulsarGain.gain.setTargetAtTime(playing ? (0.04 + 0.2 * depth) * light * Math.min(1, 9 / rate) : 0, t, light < 1 ? 0.04 : 0.2);
+    this.droneGain.gain.setTargetAtTime(playing ? (0.05 + 0.10 * depth) * light : 0.025, t, light < 1 ? 0.06 : 0.3);
     this.droneFilter.frequency.setTargetAtTime(150 + 900 * depth * depth, t, 0.1);
     for (const [o, f] of this.drones) o.frequency.setTargetAtTime(f * Math.pow(rate, 0.35), t, 0.1);
   }

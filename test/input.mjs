@@ -22,7 +22,7 @@ try {
   if (phone) await down(W / 2, H / 2); else await space('keyDown');
   await sleep(500); check(phone ? 'holding again dives' : 'space dives', (await run('app.game.craft.vr')) < 0);
   check('falling in ends the run', await until('app.mode==="title"', 7000), await run('app.game.over')); if (phone) await up(); else await space('keyUp');
-  await sleep(2600); await b.shot(`shot-${kind}-over.jpg`); check('the result is shown', (await run(`document.getElementById('result').innerText`)).includes('horizon'));
+  await until('!app.fall.looking', 5000); await sleep(1400); await b.shot(`shot-${kind}-over.jpg`); check('the result is shown', (await run(`document.getElementById('result').innerText`)).includes('horizon'));
   await down(W / 2, H * 0.4); await sleep(60); await up(W / 2, H * 0.4); check('playing again works', await until('app.mode==="play"', 8000), `score ${await run('app.game.score')}`);
   check('nothing spills sideways', (await run('document.documentElement.scrollWidth - innerWidth')) <= 0); check('no errors', !b.errors.length, b.errors.join());
 } catch (e) { bad++; console.log(kind, 'failed', e.message); } finally { await b.close(); process.exit(bad ? 1 : 0); }

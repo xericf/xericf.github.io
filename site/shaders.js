@@ -19,6 +19,8 @@ uniform sampler2D uEnd;    // where each ray leaves to infinity
 uniform vec2 uSize;        // steps, rays
 uniform float uEdge;       // angle of the shadow's edge
 uniform float uR;          // camera distance
+uniform float uBlue;       // how much bluer and brighter light from far away arrives there
+uniform float uEyes;       // 1, or less when the eyes have got used to the glare of the gas
 uniform vec3 uN, uRight, uUp, uFwd;
 uniform vec2 uTan;         // half-width and half-height of the view
 
@@ -121,11 +123,11 @@ vec4 disk(float r, vec3 pos, float spin, float order) {
   }
   float x = DISK_IN / r;
   float heat = pow(x, 0.75) * pow(1.0 - 0.94 * sqrt(x), 0.25) * 1.62;
-  float shift = sqrt(1.0 - 1.5 / r) / ((1.0 + 0.85 * omega * spin) * sqrt(1.0 - 1.0 / uR));
+  float shift = sqrt(1.0 - 1.5 / r) * uBlue / (1.0 + 0.85 * omega * spin);
   float body = smoothstep(0.14, 0.80, swirl);
   vec3 light = blackbody(heat * shift * (0.86 + 0.22 * body)) * vec3(1.0, 0.60, 0.33);
   float a = rim * mix(0.45, 0.98, body);
-  return vec4(light * (0.35 + 3.0 * body * body) * rim * (1.0 + uFlare * 2.0 * exp(-(r - 3.0)) + uRipple.y * exp(-(r - uRipple.x) * (r - uRipple.x) * 2.5)), a);
+  return vec4(light * uEyes * (0.35 + 3.0 * body * body) * rim * (1.0 + uFlare * 2.0 * exp(-(r - 3.0)) + uRipple.y * exp(-(r - uRipple.x) * (r - uRipple.x) * 2.5)), a);
 }
 `;
 
@@ -154,7 +156,7 @@ vec3 seen(vec3 d, float blur) {
   }
   if (caught) return col;
   vec3 sky = textureLod(uSky, cos(end) * uN + sin(end) * side, blur).rgb;
-  return col + through * sky * sky * pow(vec3(stretch), vec3(0.6, 1.1, 1.9));
+  return col + through * sky * sky * pow(vec3(uBlue), vec3(0.6, 1.1, 1.9));
 }
 `;
 
@@ -239,10 +241,21 @@ void main() {
       float u = pathAt(row, hitAt[k]);
       if (u > 1.0 / DISK_OUT && u < 1.0 / DISK_IN) {
         // the disk's second picture is squeezed into a few pixels: blur the gas by as much as one pixel covers
-        float r = 1.0 / u, order = 0.0;
-        if (k == 1) { float u2 = max(pathAt(rowOf(a + uPixel), hitAt[k]), 1.0 / DISK_OUT); order = max(1.0, log2(200.0 * abs(r - 1.0 / u2) + 1.0) / 1.7); }
+        // (in a fall so is the first, and what is thinner than a pixel is left out or it would break up into dots)
+        float r = 1.0 / u, order = 0.0, whole = 1.0, small = 1.0 - uEyes;
+        if (k == 1 || small > 0.0) {
+          float u2 = pathAt(rowOf(a + uPixel), hitAt[k]), blur = log2(200.0 * abs(r - 1.0 / max(u2, 1.0 / DISK_OUT)) + 1.0) / 1.7;
+          float thin = abs(r - 1.0 / max(u2, 0.03));
+          if (small > 0.0) { // and the same sideways, between the pixels on either side
+            float go = plane.z * uPixel / max(sa, uPixel), q = atan(-uN.z, side.z + go), s = atan(-uN.z, side.z - go), turn = float(k) * PI;
+            float one = pathAt(row, (q < 0.0 ? q + PI : q) + turn), two = pathAt(row, (s < 0.0 ? s + PI : s) + turn);
+            thin = max(thin, 0.5 * abs(1.0 / max(one, 0.03) - 1.0 / max(two, 0.03)));
+          }
+          order = k == 1 ? max(1.0, blur) : blur * small;
+          whole = 1.0 - small * smoothstep(1.0, 4.5, thin);
+        }
         float near = sqrt(max(0.0, uR * uR + r * r - 2.0 * uR * r * cos(hitAt[k]))); // flying through it is a haze, not a white wall
-        hit[k] = disk(r, cos(hitAt[k]) * uN + sin(hitAt[k]) * side, spin, order) * smoothstep(0.0, 1.4, near);
+        hit[k] = disk(r, cos(hitAt[k]) * uN + sin(hitAt[k]) * side, spin, order) * smoothstep(0.0, 1.4, near) * whole;
       }
     }
   }
@@ -343,11 +356,11 @@ void main() {
   through *= 1.0 - letterA;
   // light that circled the hole at least once piles up in a hairline ring at the shadow's edge
   float w = max(uPixel * 0.9, 0.0016);
-  float lean = 1.0 / (1.0 + 0.32 * spin);
-  col += through * vec3(1.0, 0.72, 0.46) * 0.9 * lean * lean * exp(-abs(a - uEdge - w * 0.6) / w) * min(1.0, 0.0016 / w + 0.35);
+  float lean = 1.0 / (1.0 + 0.32 * max(spin, -2.7)); // at the edge itself it never goes below -2.6
+  col += through * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.72, 0.46), sqrt(uEyes)) * 0.9 * sqrt(uEyes) * lean * lean * exp(-abs(a - uEdge - w * 0.6) / w) * min(1.0, 0.0016 / w + 0.35);
   if (caught) through = 0.0;
   // light falling in from outside arrives bluer and brighter
-  vec3 blue = pow(vec3(stretch), vec3(0.6, 1.1, 1.9));
+  vec3 blue = pow(vec3(uBlue), vec3(0.6, 1.1, 1.9));
   o = vec4(col + through * sky * sky * blue, through);
 }`;
 
@@ -367,7 +380,7 @@ void main() {
   gl_Position = vec4(2, 2, 2, 1); gl_PointSize = 1.0; vTint = vec3(0);
   if (endAt(lo) < want) return;
   for (int i = 0; i < 16; i++) { float m = 0.5 * (lo + hi); if (endAt(m) > want) lo = m; else hi = m; }
-  float a = angleOf(lo), da = 0.004;
+  float a = angleOf(lo), da = min(0.004, 0.05 * (PI - uEdge));
   float slope = abs(endAt(rowOf(a + da)) - want) / da;
   float bright = aStar.w * min(6.0, abs(sin(a) / (max(abs(sin(want)), 0.02) * max(slope, 0.02))));
   vec3 d = -uN * cos(a) + side * sin(a);

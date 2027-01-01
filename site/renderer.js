@@ -201,6 +201,8 @@ export class Renderer {
     gl.uniform2f(at.uSize, table.steps, table.rays);
     gl.uniform1f(at.uEdge, table.edge);
     gl.uniform1f(at.uR, cam.r);
+    gl.uniform1f(at.uBlue, cam.blue);
+    gl.uniform1f(at.uEyes, cam.eyes);
     gl.uniform3fv(at.uN, cam.n);
     gl.uniform3fv(at.uRight, cam.right);
     gl.uniform3fv(at.uUp, cam.up);
@@ -272,7 +274,7 @@ export class Renderer {
     gl.useProgram(p);
     this.light(at, cam, tan);
     gl.uniform1f(at.uDot, Math.max(1.8, main.h / 330));
-    gl.uniform1f(at.uBoost, 1.5 / Math.sqrt(1 - 1 / cam.r));
+    gl.uniform1f(at.uBoost, 1.5 * cam.blue);
     gl.bindVertexArray(this.starVao);
     gl.drawArraysInstanced(gl.POINTS, 0, this.stars, 2);
     gl.disable(gl.BLEND);
