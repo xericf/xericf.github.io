@@ -15,7 +15,6 @@ const RING_SHUT = 0.34; // ...and is shut here: a quick reaction plus a frame or
 const WORD_FROM = 0.58; // the words need longer, they have to be read
 const WORDS = 4; // how often in a visit the words are shown
 const BEATS = [1, 1.9]; // heartbeats a second, calm to frantic. Keep it below 2: the rim pulses with it
-const DRAIN = 0.62, DARK = 0.74, RETURN = 0.7; // falling in: picture drained by, dark until, seconds to fade back in
 
 // ---- the craft's rise and fall, measured from the real rules so that tuning game.js carries over ----------------
 const law = (() => {
@@ -113,21 +112,14 @@ void main() { o = vec4(vTint * (exp(-9.0 * vSide * vSide) + 0.12 * (1.0 - vSide 
 // The last full-screen pass. With every number below at 0 it is the plain one from shaders.js.
 const FINISH = `${HEAD}
 in vec2 vUv; out vec4 o; uniform sampler2D uTex, uBloom; uniform float uFade, uSeed;
-uniform float uSmear, uTide, uClose, uRim, uWarm, uFall;
+uniform float uSmear, uTide, uClose, uRim, uWarm;
 uniform vec2 uEye, uPull; // on screen, -1 to 1: the point we fly at, and the way to the hole
 void main() {
   vec2 p = vUv, smear = vec2(0);
-  float shut = 1.0;
-  if (uSmear > 0.0 || uFall > 0.0) {
+  if (uSmear > 0.0) {
     // gravity pulls harder on what is nearer to the hole, so that side of the picture is drawn out
     float low = 0.5 + 0.5 * clamp(dot(p, uPull), -1.0, 1.0);
     p -= uPull * uTide * low * low;
-    if (uFall > 0.0) { // falling in: long and thin, while the last of the sky shuts overhead
-      vec2 side = vec2(-uPull.y, uPull.x);
-      p += side * dot(p, side) * uTide * 1.9 * low;
-      float open = 2.3 * (1.0 - uFall), d = length((vUv + uPull * 0.35 * uFall) * vec2(1.0, 0.85));
-      shut = 1.0 - smoothstep(open * 0.45 - 0.05, open + 0.001, d);
-    }
     vec2 from = p - uEye;
     smear = from * uSmear * smoothstep(0.10, 1.5, dot(from, from)) * 0.5; // none in the middle
   }
@@ -159,7 +151,6 @@ void main() {
     float hot = band * band;
     c += (uRim * hot * (vec3(0.20, 0.014, 0.003) + vec3(0.34, 0.075, 0.012) * hot * hot) + uWarm * band * vec3(0.55, 0.25, 0.08)) * uFade;
   }
-  c *= shut;
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   c += (fract(sin(dot(gl_FragCoord.xy + uSeed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
@@ -191,7 +182,6 @@ export class Danger {
     this.heard = false;
     this.nextSound = 0;
     this.wordsShown = 0;
-    this.falling = -1; // seconds since crossing the horizon; it outlives the run, to fade the picture back in
     this.reset();
 
     const style = document.createElement('style');
@@ -236,7 +226,6 @@ export class Danger {
   event(e, live) {
     if (e.type === 'skim') this.warm = 1;
     if (e.type !== 'over') return;
-    if (e.why === 'fell') this.falling = 0;
     if (live.touch && this.lastBuzz > 0) navigator.vibrate?.(0);
   }
 
@@ -246,9 +235,6 @@ export class Danger {
       if (live.mode === 'throw') this.reset();
       this.mode = live.mode;
     }
-    // a quick second go must not start in the dark, so then the picture comes back faster
-    if (this.falling >= 0) { this.falling += live.mode === 'throw' ? dt * 3 : dt; if (this.falling > DARK + RETURN) this.falling = -1; }
-
     let close = 0;
     if (playing) {
       const { r, vr } = live.craft;
@@ -282,6 +268,7 @@ export class Danger {
       this.alarm = this.lost = this.surge = this.relief = 0;
       this.ringShow = this.arrows = 0;
       this.deep = toward(this.deep, 0, dt, 0.15);
+      if (live.falling) this.updateFlow(dt, live);
     }
     live.danger = this.danger;
 
@@ -299,7 +286,7 @@ export class Danger {
     const thump = this.beat < before;
     this.pulse = Math.exp(-5 * this.beat) * (1 - Math.exp(-26 * this.beat)) * 1.5;
     if (thump && playing && this.danger > 0.22) this.buzz(live, 8 + 26 * this.danger);
-    this.updateWord(playing && live.dive && this.left < WORD_FROM && live.craft.vr < -0.25 && !this.lost); // not for a mere tap
+    this.updateWord(playing && live.dive && this.left < WORD_FROM && live.craft.vr < -0.25 && !this.lost, live); // not for a mere tap
     this.updateSound(playing, thump, live);
   }
 
@@ -336,14 +323,14 @@ export class Danger {
     this.upward = fall / this.speed;
   }
 
-  updateWord(needed) {
+  updateWord(needed, live) {
     if (needed !== this.wordOn && !(needed && this.wordsShown >= WORDS)) {
       this.wordOn = needed;
       if (needed) this.wordsShown++;
       this.word.classList.toggle('now', needed);
     }
     // the hint stands in nearly the same place; it also stays away through a fall, or it would flash up under the result
-    const clear = this.wordOn || this.lost > 0 || this.falling >= 0;
+    const clear = this.wordOn || this.lost > 0 || live.falling;
     if (clear !== this.cleared) document.body.classList.toggle('letgo-now', (this.cleared = clear));
   }
 
@@ -356,18 +343,13 @@ export class Danger {
 
   // ---- camera -----------------------------------------------------------------------------------------------
   pose(pose, live) {
-    if (this.falling >= 0 && this.falling < DRAIN + 0.05 && this.held && live.mode === 'title') {
-      // stay at the horizon until the picture has gone dark, and only then go back to the title
-      const k = live.still ? 0 : smooth(this.falling / DRAIN);
-      return { ...this.held, fov: this.held.fov + 0.3 * k, look: this.held.look + 0.16 * k };
-    }
-    if (live.mode !== 'play') { this.held = null; return pose; }
-    if (live.still) return (this.held = { ...pose, fov: pose.fov + 0.04 * this.deep * this.deep });
+    if (live.mode !== 'play') return pose;
+    if (live.still) return { ...pose, fov: pose.fov + 0.04 * this.deep * this.deep };
     // tides strain the craft: slow sines that never line up, so it sways and shudders but never jitters
     const t = live.clock * 6.2832, strain = smooth((this.danger - 0.25) / 0.75);
     const shudder = Math.sin(t * 2.9) * 0.5 + Math.sin(t * 4.3 + 1) * 0.35 * (0.6 + 0.4 * Math.sin(t * 0.7)) + Math.sin(t * 1.3 + 2) * 0.5;
     const swing = Math.sin(t * 2.3 + 4) * 0.5 + Math.sin(t * 3.7) * 0.35 + Math.sin(t * 0.9 + 1) * 0.5;
-    return (this.held = {
+    return {
       ...pose,
       // the view widens with speed and depth, and springs back with the rim
       fov: pose.fov + 0.15 * Math.max(this.close, -0.1) * (0.55 + 0.45 * Math.max(0, this.fast)) + 0.05 * Math.max(0, this.fast) + 0.05 * Math.abs(this.surge),
@@ -375,12 +357,12 @@ export class Danger {
       look: pose.look - 0.075 * this.surge + 0.0065 * strain * shudder,
       roll: pose.roll + 0.013 * strain * swing,
       r: Math.max(1.1, pose.r),
-    });
+    };
   }
 
   // ---- drawing ----------------------------------------------------------------------------------------------
   draw(frame, live) {
-    if (live.mode !== 'play') return;
+    if (live.mode !== 'play' && !(live.falling && this.deep > 0.02)) return; // the last dust rushes on for a moment
     const { gl, tan, cam } = frame, { flowSeen, downSeen } = this;
     const see = (axis, i) => { downSeen[i] = -dot(cam.n, axis); flowSeen[i] = this.onward * dot(cam.h, axis) - this.upward * downSeen[i]; };
     see(cam.right, 0);
@@ -433,19 +415,11 @@ export class Danger {
 
   uniforms(gl, at, live) {
     const calm = live.still ? 0.35 : 1;
-    let fall = 0.22 * this.lost, fade = -1;
-    if (this.falling >= 0) {
-      const t = this.falling;
-      fall = t < DARK ? mix(0.22, 1, clamp(t / DRAIN, 0, 1) ** 0.8) : 0;
-      fade = t < DARK ? 1 : smooth((t - DARK) / RETURN);
-    }
-    if (fade >= 0) gl.uniform1f(at.uFade, fade);
     const close = Math.abs(this.close) < 0.004 ? 0 : this.close;
     // below 0.06 of this the smear is under a pixel, so skip its texture reads altogether
-    const smear = Math.max(0, close - 0.06) * 0.085 * calm + (live.still ? 0 : fall * 0.08);
+    const smear = Math.max(0, close - 0.06) * 0.085 * calm;
     gl.uniform1f(at.uSmear, smear);
-    gl.uniform1f(at.uTide, live.still ? 0 : Math.max(0, close - 0.06) * 0.055 + fall * fall * 0.85);
-    gl.uniform1f(at.uFall, fall);
+    gl.uniform1f(at.uTide, live.still ? 0 : Math.max(0, close - 0.06) * 0.055);
     gl.uniform1f(at.uClose, close !== 0 ? close : this.warm > 0 ? 0.001 : 0);
     gl.uniform1f(at.uRim, smooth((this.danger - 0.15) / 0.85) * (0.85 + 0.3 * this.pulse * calm));
     gl.uniform1f(at.uWarm, 0.55 * this.warm);

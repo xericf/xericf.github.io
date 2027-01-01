@@ -6,6 +6,7 @@ import { Ribbon, TOTAL } from './name.js';
 import { Sound } from './audio.js';
 import { Craft } from './craft.js';
 import { Danger } from './danger.js';
+import { Fall } from './fall.js';
 import { Pickups } from './pickups.js';
 import { Tilt, tiltButton } from './tilt.js';
 import { Pace } from './pace.js';
@@ -114,11 +115,11 @@ function between(a, b, t) {
 
 function camera(p) {
   const e = north(p.n);
-  const h = turn(e, cross(e, p.n), p.twist);
+  const h = p.h || turn(e, cross(e, p.n), p.twist);
   const fwd = add(scale(p.n, -Math.cos(p.look)), h, Math.sin(p.look));
   const up0 = add(scale(p.n, Math.sin(p.look)), h, Math.cos(p.look));
   const right0 = cross(fwd, up0);
-  return { r: p.r, n: p.n, h, fwd, up: turn(up0, right0, p.roll), right: turn(right0, scale(up0, -1), p.roll), fov: p.fov };
+  return { r: p.r, n: p.n, h, fwd, up: turn(up0, right0, p.roll), right: turn(right0, scale(up0, -1), p.roll), fov: p.fov, blue: p.blue || dilation(p.r), eyes: p.eyes || 1 };
 }
 
 // ---- the lights to collect -------------------------------------------------------------------
@@ -238,11 +239,12 @@ function finishRun(why) {
   from = lastPose;
   away = 0;
   leaving = why === 'late' ? live.craftPose : null;
+  if (why === 'fell') { const cam = camera(from); fall.start(from, cam.h, craftFor(cam), live.still); } // while it still counts as playing
   mode = 'title';
   since = 0;
   const n = from.n;
   titleAz = Math.atan2(n[1], n[0]);
-  name.comeOut(-0.35, 0.7);
+  name.comeOut(-0.35, why === 'fell' ? 2.75 : 0.7);
   dive = false;
   if (why === 'fell') sound.fell(); else sound.late();
   const record = game.score > best;
@@ -255,7 +257,7 @@ function finishRun(why) {
   tally = { node: r.querySelector('b'), to: game.score, at: 0 };
   $('prompt').style.visibility = '';
   $('hud').classList.remove('on');
-  $('title').classList.add('on');
+  if (why === 'late') $('title').classList.add('on'); // after a fall the words wait until the light is gone
   showPrompt();
 }
 const showPrompt = () => { $('prompt').textContent = `${touch ? 'Tap' : 'Click'} to throw my name in${game.over ? ' again' : ''}`; };
@@ -308,7 +310,8 @@ renderer.quality = pace.quality;
 let lastPose = titlePose();
 let before = 0;
 const parts = { craft: new Craft(renderer), pickups: new Pickups(renderer, sound), danger: new Danger(renderer, sound), tilt: new Tilt() };
-const live = { mode, since, clock, dt: 0, game, craft: null, dilation: 1, depth: 0, danger: 0, pulse: 0, dive: false, steer: 0, lean: 0, climb: 0, cam: null, craftPose: null, touch, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const fall = new Fall();
+const live = { mode, since, clock, dt: 0, game, craft: null, dilation: 1, depth: 0, danger: 0, falling: false, pulse: 0, dive: false, steer: 0, lean: 0, climb: 0, cam: null, craftPose: null, touch, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
 let outside = 0; // the disk's own clock: it really does whirl faster when you look out from deep down
 let frozen = false; // tests step time themselves
 let pilot = null; // tests can fly the craft
@@ -318,6 +321,7 @@ function update(dt) {
   const pass = mode === 'throw' ? dt * hurry : dt;
   since += pass;
   away += dt;
+  if (fall.update(dt, asked || mode !== 'title')) { away = 0.7; $('title').classList.add('on'); }
   flare *= Math.exp(-dt * 3);
   sway = [mix(sway[0], aim[0], 1 - Math.exp(-dt * 2)), mix(sway[1], aim[1], 1 - Math.exp(-dt * 2))];
   let want = steer;
@@ -357,22 +361,24 @@ function update(dt) {
     if (mode === 'play') hud(dt);
   } else lean = mix(lean, 0, 1 - Math.exp(-dt * 5));
 
-  if (tally) {
+  if (tally && !fall.looking) {
     tally.at += dt;
     const t = clamp((tally.at - 0.5) / 0.9, 0, 1);
     tally.node.textContent = Math.round(tally.to * (1 - (1 - t) ** 3)).toLocaleString();
     if (t >= 1) tally = null;
   }
 
-  const depth = mode === 'play' ? clamp((game.dilation - 1.05) / 2.5, 0, 1) : 0;
-  outside += dt * (mode === 'play' ? game.dilation : 1);
-  Object.assign(live, { mode, since, clock, dt, craft: game.craft, dilation: mode === 'play' ? game.dilation : 1, depth, dive: diving, steer: want, lean });
+  const rate = fall.looking ? fall.rate : mode === 'play' ? game.dilation : 1; // how fast time runs far away
+  const depth = mode === 'play' || fall.looking ? clamp((rate - 1.05) / 2.5, 0, 1) : 0;
+  outside += dt * Math.min(rate, 14);
+  Object.assign(live, { mode, since, clock, dt, craft: game.craft, dilation: rate, depth, falling: fall.looking, dive: diving, steer: want, lean });
   parts.pickups.update(dt, live);
   parts.danger.update(dt, live);
-  sound.set(mode === 'play', mode === 'play' ? game.dilation : 1, depth);
+  sound.set(mode === 'play' || fall.looking, rate, depth, fall.looking ? fall.light : 1);
 
   let pose;
-  if (mode === 'title') pose = homePose();
+  if (fall.looking) pose = fall.pose();
+  else if (mode === 'title') pose = homePose();
   else {
     const c = game.craft;
     nod = mix(nod, Math.atan(clamp(c.vr / (angularSpeed(c.r) * c.r), ...NOSE)), 1 - Math.exp(-dt * 5));
@@ -392,6 +398,7 @@ function update(dt) {
 }
 
 function craftFor(cam) {
+  if (fall.looking) return fall.craftPose(lastPose.look);
   if (mode === 'title') {
     // home ran out of time: it burns ahead into the distance
     if (!leaving || since > 1.1) return null;
@@ -427,11 +434,11 @@ function frame(now) {
 function show(pose) {
   const cam = (live.cam = camera(pose));
   name.shape(titleAz, clock);
+  if (fall.looking) name.start = name.end = 0; // it may already be on its way out, for the title
   placeOrbs();
-  const dark = from && game.over === 'fell' ? smooth((since - 0.1) / 0.9) : 1;
   const craft = (live.craftPose = craftFor(cam));
   renderer.draw({
-    cam, time: outside, orbs, name, flare, fade: dark,
+    cam, time: outside, orbs, name, flare, fade: fall.light * fall.blaze,
     before: craft ? [(f) => parts.craft.prepare(f, craft, live)] : [],
     layers: [(f) => parts.danger.draw(f, live), (f) => craft && parts.craft.draw(f, craft, live), (f) => parts.pickups.draw(f, live)],
     finish: { shader: parts.danger.finish, uniforms: (gl, at) => parts.danger.uniforms(gl, at, live) },
@@ -439,7 +446,7 @@ function show(pose) {
 }
 requestAnimationFrame((t) => { before = t; requestAnimationFrame(frame); });
 
-if (options.has('test')) window.app = { parts, live, sound, use: (name, part) => { parts[name] = part; }, game, renderer, pace, begin, update, show, setPilot: (p) => { pilot = p; }, run: (s) => { frozen = true; let p = lastPose; for (let i = 0; i < s * 60; i++) p = update(1 / 60); show(p); }, name, get mode() { return mode; }, get steer() { return steer; }, dilation, len, R_MAX };
+if (options.has('test')) window.app = { parts, fall, live, sound, use: (name, part) => { parts[name] = part; }, game, renderer, pace, begin, update, show, setPilot: (p) => { pilot = p; }, run: (s) => { frozen = true; let p = lastPose; for (let i = 0; i < s * 60; i++) p = update(1 / 60); show(p); }, name, get mode() { return mode; }, get steer() { return steer; }, dilation, len, R_MAX };
 
 // ---- steering by tilting the phone
 $('title').append(tiltButton(parts.tilt));
